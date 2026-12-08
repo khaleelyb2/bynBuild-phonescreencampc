@@ -431,6 +431,20 @@ public partial class MainWindow : Window
         UsbStatus.Text = await Task.Run(AdbUsb.DescribeDevices);
     }
 
+    private async void InstallPerUser_Click(object sender, RoutedEventArgs e)
+    {
+        if (!DriverInstaller.DllExists)
+        {
+            DriverStatus.Text = "VirtualCam.dll is missing. Use the full release package.";
+            return;
+        }
+
+        DriverStatus.Text = "Installing for this user…";
+        var result = await Task.Run(DriverInstaller.InstallPerUser);
+        DriverStatus.Text = result.message;
+        UpdateDriverStatus();
+    }
+
     private async void InstallDriver_Click(object sender, RoutedEventArgs e)
     {
         if (!DriverInstaller.DllExists)
@@ -459,11 +473,13 @@ public partial class MainWindow : Window
         {
             DriverStatus.Text = "Driver not bundled (VirtualCam.dll missing).";
             InstallDriverButton.IsEnabled = false;
+            InstallAllUsersButton.IsEnabled = false;
             RemoveDriverButton.IsEnabled = false;
             return;
         }
 
         InstallDriverButton.IsEnabled = true;
+        InstallAllUsersButton.IsEnabled = true;
         RemoveDriverButton.IsEnabled = true;
 
         if (DriverInstaller.IsInstalled())

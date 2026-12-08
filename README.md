@@ -67,22 +67,25 @@ Both devices must be on the same network. Some networks isolate clients
 ## Install the camera driver
 
 The release package contains `PhoneScreenWebcam.exe` and `VirtualCam.dll`.
-Run the app and click **Install camera (admin)**. Windows asks for
-administrator approval, because the driver registers itself under
-`HKLM\Software\Classes\CLSID` and in the DirectShow *VideoInputDevice* category.
+Run the app and click **Install camera (no admin)**. This registers the camera
+for your Windows user under `HKCU\Software\Classes` — no UAC prompt — which is
+enough for Chrome, Edge, Zoom, Teams, Discord and OBS.
 
-After installation, **Phone Screen Webcam** appears in the camera picker of
-Zoom, Teams, Chrome, Discord, OBS and similar apps. **Restart apps that were
-already open** so they re-enumerate devices. Click **Remove camera (admin)**
-to unregister it.
+**Install for all users (admin)** is optional and writes `HKLM` via regsvr32,
+so every account on the PC can use the camera.
+
+After installation, **Phone Screen Webcam** appears in the camera picker.
+**Restart apps that were already open** so they re-enumerate devices. Click
+**Remove camera (admin)** to unregister it; you can also delete the per-user
+registration by removing the camera and approving the prompt.
 
 The driver is x64 only. 32-bit applications cannot load it.
 
 > **Updating from an earlier build?** Early builds wrote the wrong
 > `InProcServer32` path (`regsvr32.exe`). The camera still appeared in device
 > lists, but browsers and other real consumers hung while opening it. Click
-> **Remove camera (admin)**, then **Install camera (admin)** with this build,
-> and restart the browser.
+> **Install camera (no admin)** with this build and restart the browser; a
+> per-user install also overrides a broken machine-wide entry.
 
 ## Framing (crop)
 
