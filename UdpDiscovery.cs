@@ -26,15 +26,15 @@ public sealed class UdpDiscovery : IDisposable
         _tcpPort = tcpPort;
         _udp = udp;
         _cts = new CancellationTokenSource();
-        _task = Task.Run(() => LoopAsync(_cts.Token));
+        _task = Task.Run(() => LoopAsync(udp, _cts.Token));
     }
-    private async Task LoopAsync(CancellationToken token)
+    private async Task LoopAsync(UdpClient udp, CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
             try
             {
-                var result = await _udp!.ReceiveAsync(token).ConfigureAwait(false);
+                var result = await udp.ReceiveAsync(token).ConfigureAwait(false);
                 var text = Encoding.UTF8.GetString(result.Buffer).Trim();
                 if (!text.StartsWith(Request, StringComparison.OrdinalIgnoreCase)) continue;
 
@@ -42,7 +42,7 @@ public sealed class UdpDiscovery : IDisposable
                 if (ip == null) continue;
 
                 var reply = Encoding.UTF8.GetBytes($"PSWC|{ip}|{_tcpPort}|{Environment.MachineName}");
-                await _udp.SendAsync(reply, result.RemoteEndPoint, token).ConfigureAwait(false);
+                await udp.SendAsync(reply, result.RemoteEndPoint, token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { break; }
             catch (ObjectDisposedException) { break; }

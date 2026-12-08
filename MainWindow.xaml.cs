@@ -89,6 +89,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Status.Text = "Could not start: " + ex.Message;
+            try { _listener?.Stop(); } catch { }
             _listener = null;
             _cts?.Dispose();
             _cts = null;
@@ -138,8 +139,12 @@ public partial class MainWindow : Window
             catch (SocketException) { }
             finally
             {
-                _ = Dispatcher.BeginInvoke(() =>
-                    Status.Text = $"Phone disconnected ({endpoint}). Waiting…");
+                try
+                {
+                    _ = Dispatcher.BeginInvoke(() =>
+                        Status.Text = $"Phone disconnected ({endpoint}). Waiting…");
+                }
+                catch { }
             }
         }
     }
@@ -242,6 +247,29 @@ public partial class MainWindow : Window
         {
             DriverStatus.Text = "Not installed.";
         }
+    }
+
+    private void RestartReceiver_Click(object sender, RoutedEventArgs e)
+    {
+        if (!int.TryParse(PortBox.Text, out var port) || port < 1 || port > 65535)
+        {
+            Status.Text = "Enter a valid TCP port.";
+            return;
+        }
+
+        _cts?.Cancel();
+        try { _listener?.Stop(); } catch { }
+        _cts?.Dispose();
+        _cts = null;
+        _listener = null;
+
+        _settings.Port = port;
+        _settings.Save();
+
+        _discovery.Dispose();
+        try { _discovery.Start(port); } catch { }
+
+        StartReceiver();
     }
 
     private void Transport_Checked(object sender, RoutedEventArgs e)

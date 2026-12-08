@@ -34,12 +34,10 @@ add_library(VirtualCam SHARED
     src/VirtualCamFilter.cpp
     src/VirtualCamPin.cpp
     src/FramePipeClient.cpp
+    VirtualCam.def
 )
 
 target_include_directories(VirtualCam PRIVATE "${CMAKE_SOURCE_DIR}/third_party/baseclasses")
-
-# Ninja does not turn a .def source into /DEF automatically.
-target_link_options(VirtualCam PRIVATE "/DEF:${CMAKE_SOURCE_DIR}/VirtualCam.def")
 
 target_link_libraries(VirtualCam PRIVATE
     baseclasses

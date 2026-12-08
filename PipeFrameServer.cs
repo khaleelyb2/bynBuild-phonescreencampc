@@ -48,7 +48,8 @@ public sealed class PipeFrameServer : IDisposable
             }
             catch (IOException)
             {
-                await Task.Delay(500, token).ConfigureAwait(false);
+                try { await Task.Delay(500, token).ConfigureAwait(false); }
+                catch (OperationCanceledException) { break; }
                 continue;
             }
 

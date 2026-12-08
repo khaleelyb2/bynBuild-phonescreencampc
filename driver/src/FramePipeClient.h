@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <atomic>
+#include <cstdint>
 #include <mutex>
 #include <thread>
 #include <vector>

@@ -78,6 +78,11 @@
               <TextBlock Text="TCP port" Foreground="#8FA3BA"/>
               <TextBox x:Name="PortBox" Text="8080" Margin="0,4,0,0"/>
             </StackPanel>
+
+            <Button Content="Restart listener" Click="RestartReceiver_Click"
+                    Style="{StaticResource GhostButton}" Margin="0,10,0,0"/>
+            <TextBlock Text="Change the port above, then restart the listener."
+                       Foreground="#6F8299" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
           </StackPanel>
         </Border>
 
