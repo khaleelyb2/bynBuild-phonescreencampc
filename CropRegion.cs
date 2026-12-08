@@ -28,15 +28,14 @@ public sealed class CropRegion
 
     public static CropRegion FromSettings(AppSettings settings)
     {
-        if (!settings.CropEnabled) return Full;
-        var crop = new CropRegion(true, settings.CropX, settings.CropY,
+        var crop = new CropRegion(settings.CropEnabled, settings.CropX, settings.CropY,
                                   settings.CropWidth, settings.CropHeight);
-        return crop.IsValid ? crop : Full;
+        return crop.Enabled && !crop.IsValid ? Full : crop;
     }
 
     public void CopyTo(AppSettings settings)
     {
-        settings.CropEnabled = IsValid;
+        settings.CropEnabled = Enabled;
         settings.CropX = X;
         settings.CropY = Y;
         settings.CropWidth = Width;

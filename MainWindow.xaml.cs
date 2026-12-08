@@ -413,10 +413,10 @@ public partial class MainWindow : Window
 
     private void UpdateCropInfo()
     {
-        CropInfo.Text = _crop.IsValid
-            ? $"Crop: {_crop.Width * 100:0}% × {_crop.Height * 100:0}% " +
-              $"at {_crop.X * 100:0}%, {_crop.Y * 100:0}%"
-            : "Crop: full screen";
+        CropInfo.Text = !_crop.Enabled
+            ? "Crop: full screen"
+            : $"Crop: {_crop.Width * 100:0}% × {_crop.Height * 100:0}% " +
+              $"at {_crop.X * 100:0}%, {_crop.Y * 100:0}%";
     }
 
     private void SaveCrop()
@@ -552,7 +552,8 @@ public partial class MainWindow : Window
 
     private void FitMode_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (_pump == null) return;
+        // SelectionChanged also fires with -1 while the template is rebuilt.
+        if (_pump == null || FitModeBox.SelectedIndex < 0) return;
         bool fill = FitModeBox.SelectedIndex == 1;
         _pump.FitMode = fill ? FitMode.Fill : FitMode.Fit;
         _settings.FitMode = fill ? "Fill" : "Fit";
