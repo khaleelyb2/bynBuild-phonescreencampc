@@ -20,6 +20,7 @@ public sealed class FramePump : IDisposable
     private ulong _sequence;
     private long _frames;
     private long _statsStarted;
+    private long _lastIdleCompose;
     private double _fps;
 
     public FitMode FitMode { get; set; } = FitMode.Fit;
@@ -91,7 +92,20 @@ public sealed class FramePump : IDisposable
                     }
                     else
                     {
-                        frame = Array.Empty<byte>();
+                        // Keep a recent composed frame warm (about 1 fps) so a
+                        // camera that opens later can be seeded immediately,
+                        // even when the phone screen is not changing.
+                        long nowTicks = Environment.TickCount64;
+                        if (nowTicks - _lastIdleCompose >= 1000)
+                        {
+                            _lastIdleCompose = nowTicks;
+                            frame = _converter.Convert(jpeg, FitMode, Crop, out _, out _);
+                            _pipe.Publish(frame, ++_sequence);
+                        }
+                        else
+                        {
+                            frame = Array.Empty<byte>();
+                        }
                     }
 
                     _frames++;

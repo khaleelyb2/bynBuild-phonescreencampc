@@ -15,6 +15,8 @@ public sealed class PipeFrameServer : IDisposable
 
     private readonly List<Client> _clients = new();
     private readonly object _clientsLock = new();
+    private byte[]? _lastFrame;
+    private ulong _lastSequence;
     private CancellationTokenSource? _cts;
     private Task? _acceptTask;
 
@@ -65,7 +67,34 @@ public sealed class PipeFrameServer : IDisposable
             }
 
             var client = new Client(pipe);
-            lock (_clientsLock) _clients.Add(client);
+            bool seeded = false;
+            lock (_clientsLock)
+            {
+                _clients.Add(client);
+
+                // Hand the newest frame to a fresh client immediately. Phone
+                // screens only emit frames when they change, so without this a
+                // camera opened while the screen is static would stay black.
+                if (_lastFrame != null)
+                {
+                    lock (client.Gate)
+                    {
+                        Buffer.BlockCopy(_lastFrame, 0, client.Back, 0, FrameProtocol.FrameBytes);
+                        Buffer.BlockCopy(FrameProtocol.CreateHeader(_lastSequence),
+                                         0, client.Header, 0, FrameProtocol.HeaderBytes);
+                        (client.Front, client.Back) = (client.Back, client.Front);
+                        client.Busy = true;
+                    }
+                    seeded = true;
+                }
+            }
+
+            if (seeded)
+            {
+                try { client.Signal.Release(); }
+                catch (SemaphoreFullException) { }
+            }
+
             _ = Task.Run(() => ClientLoopAsync(client, token), token);
         }
     }
@@ -109,7 +138,12 @@ public sealed class PipeFrameServer : IDisposable
         var header = FrameProtocol.CreateHeader(sequence);
 
         Client[] snapshot;
-        lock (_clientsLock) snapshot = _clients.ToArray();
+        lock (_clientsLock)
+        {
+            _lastFrame = frame;
+            _lastSequence = sequence;
+            snapshot = _clients.ToArray();
+        }
 
         foreach (var client in snapshot)
         {

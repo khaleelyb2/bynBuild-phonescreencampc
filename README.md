@@ -33,9 +33,10 @@ top-down BGR24 frame; the driver flips each frame to the bottom-up layout
 DirectShow expects.
 
 Multiple programs can open the camera at the same time. Slow consumers drop
-frames instead of stalling the phone. When no application has the camera open,
-the receiver skips the 1280×720 composition entirely and only feeds the
-preview, so idle CPU stays low.
+frames instead of stalling the phone. A newly opened camera is seeded with the
+newest frame, so it never starts black on a still phone screen. When no
+application has the camera open, the receiver composes only about once a second
+instead of every frame, which keeps idle CPU low.
 
 ## USB (recommended)
 
