@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Buffers.Binary;
@@ -42,7 +43,8 @@ public partial class MainWindow : Window
      if(size<4 || size>8*1024*1024) throw new InvalidDataException("Invalid frame length");
      var jpeg=new byte[size]; await ReadFully(stream,jpeg,token); Volatile.Write(ref latest,jpeg);
      await Dispatcher.InvokeAsync(()=>{
-      try { var bmp=new BitmapImage(); using var ms=new MemoryStream(jpeg); bmp.BeginInit(); bmp.CacheOption=BitmapCacheOption.OnLoad; bmp.StreamSource=ms; bmp.EndInit(); bmp.Freeze(); Preview.Source=bmp; Placeholder.Visibility=Visibility.Collapsed; Status.Text=$"Receiving screen · {bmp.PixelWidth} × {bmp.PixelHeight}"; } catch { }
+      try { var bmp=new BitmapImage(); using var ms=new MemoryStream(jpeg); bmp.BeginInit(); bmp.CacheOption=BitmapCacheOption.OnLoad; bmp.StreamSource=ms; bmp.EndInit(); bmp.Freeze(); Preview.Source=bmp; }
+      catch(Exception ex){Status.Text=$"Frame error: {ex.Message}";}
      });
     }
    } catch(EndOfStreamException){} catch(OperationCanceledException){} catch(Exception ex){Dispatcher.Invoke(()=>Status.Text=$"Stream ended: {ex.Message}");}
