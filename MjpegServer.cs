@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -23,7 +24,7 @@ public sealed class MjpegServer : IAsyncDisposable
    try {
     var req=new byte[2048]; int n=await s.ReadAsync(req,token); var line=Encoding.ASCII.GetString(req,0,n);
     if(!line.StartsWith("GET /stream.mjpg",StringComparison.OrdinalIgnoreCase)) {
-     string html="<!doctype html><html><body style='margin:0;background:#000;display:grid;place-items:center;height:100vh'><img style='width:100%;height:100%;object-fit:contain' src='/stream.mjpg'></body></html>";
+     string html="<!doctype html><html><body style='margin:0;background:#000;display:grid;place-items:center;height:100vh'><img style='width:100%;height:100%;object-fit:contain' src='/stream.mjpg' /></body></html>";
      string h="HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n"+html;
      await s.WriteAsync(Encoding.UTF8.GetBytes(h),token); return;
     }
