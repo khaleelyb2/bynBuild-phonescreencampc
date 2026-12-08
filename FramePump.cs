@@ -73,8 +73,27 @@ public sealed class FramePump : IDisposable
 
                 try
                 {
-                    var frame = _converter.Convert(jpeg, FitMode, Crop, out int sourceWidth, out int sourceHeight);
-                    _pipe.Publish(frame, ++_sequence);
+                    // Only compose/scale when a camera consumer is attached; the
+                    // preview decodes the original JPEG itself. The tiny SOF
+                    // parser keeps the source size available for the crop
+                    // overlay without a second decode.
+                    byte[] frame;
+                    int sourceWidth, sourceHeight;
+                    if (!TryReadJpegSize(jpeg, out sourceWidth, out sourceHeight))
+                    {
+                        frame = _converter.Convert(jpeg, FitMode, Crop, out sourceWidth, out sourceHeight);
+                        _pipe.Publish(frame, ++_sequence);
+                    }
+                    else if (_pipe.ConnectedClients > 0)
+                    {
+                        frame = _converter.Convert(jpeg, FitMode, Crop, out _, out _);
+                        _pipe.Publish(frame, ++_sequence);
+                    }
+                    else
+                    {
+                        frame = Array.Empty<byte>();
+                    }
+
                     _frames++;
 
                     long now = Environment.TickCount64;
@@ -107,5 +126,46 @@ public sealed class FramePump : IDisposable
         Stop();
         _signal.Dispose();
         _converter.Dispose();
+    }
+
+    /// <summary>
+    /// Reads width/height from the first JPEG SOF marker. Cheap enough to run on
+    /// every frame and never allocates.
+    /// </summary>
+    private static bool TryReadJpegSize(byte[] jpeg, out int width, out int height)
+    {
+        width = 0;
+        height = 0;
+        if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8) return false;
+
+        int i = 2;
+        while (i + 8 < jpeg.Length)
+        {
+            if (jpeg[i] != 0xFF) { i++; continue; }
+            byte marker = jpeg[i + 1];
+
+            if (marker == 0xFF) { i++; continue; }
+            if (marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7))
+            {
+                i += 2;
+                continue;
+            }
+
+            int length = (jpeg[i + 2] << 8) | jpeg[i + 3];
+            if (length < 2) return false;
+
+            bool isSof = marker >= 0xC0 && marker <= 0xCF &&
+                         marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
+            if (isSof)
+            {
+                height = (jpeg[i + 5] << 8) | jpeg[i + 6];
+                width = (jpeg[i + 7] << 8) | jpeg[i + 8];
+                return width > 0 && height > 0;
+            }
+
+            i += 2 + length;
+        }
+
+        return false;
     }
 }
