@@ -439,7 +439,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        DriverStatus.Text = "Installing for this user…";
+        DriverStatus.Text = "Pointing the camera at this copy…";
         var result = await Task.Run(DriverInstaller.InstallPerUser);
         DriverStatus.Text = result.message;
         UpdateDriverStatus();
@@ -461,8 +461,10 @@ public partial class MainWindow : Window
 
     private async void RemoveDriver_Click(object sender, RoutedEventArgs e)
     {
-        DriverStatus.Text = "Waiting for administrator approval…";
-        var result = await Task.Run(DriverInstaller.Uninstall);
+        DriverStatus.Text = DriverInstaller.MachineWideRegistered()
+            ? "Removing the camera (administrator approval may be required)…"
+            : "Removing the camera…";
+        var result = await Task.Run(DriverInstaller.Remove);
         DriverStatus.Text = result.message;
         UpdateDriverStatus();
     }
@@ -473,13 +475,13 @@ public partial class MainWindow : Window
         {
             DriverStatus.Text = "Driver not bundled (VirtualCam.dll missing).";
             InstallDriverButton.IsEnabled = false;
-            InstallAllUsersButton.IsEnabled = false;
+            RepairDriverButton.IsEnabled = false;
             RemoveDriverButton.IsEnabled = false;
             return;
         }
 
         InstallDriverButton.IsEnabled = true;
-        InstallAllUsersButton.IsEnabled = true;
+        RepairDriverButton.IsEnabled = true;
         RemoveDriverButton.IsEnabled = true;
 
         if (DriverInstaller.IsInstalled())
@@ -488,11 +490,11 @@ public partial class MainWindow : Window
         }
         else if (DriverInstaller.IsRegisteredElsewhere())
         {
-            DriverStatus.Text = "Registered from another folder. Reinstall to point at this copy.";
+            DriverStatus.Text = "Registered from another folder. Click Repair for this user, or reinstall (admin).";
         }
         else
         {
-            DriverStatus.Text = "Not installed.";
+            DriverStatus.Text = "Not installed yet. Click Install camera (admin) for a one-time setup.";
         }
     }
 

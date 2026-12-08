@@ -90,13 +90,13 @@
           <StackPanel>
             <TextBlock Text="2 · Camera driver" Style="{StaticResource Header}"/>
             <TextBlock x:Name="DriverStatus" Text="Checking…" Foreground="#8FA3BA" TextWrapping="Wrap"/>
-            <Button x:Name="InstallDriverButton" Content="Install camera (no admin)"
-                    Click="InstallPerUser_Click" Style="{StaticResource PrimaryButton}" Margin="0,10,0,0"/>
-            <Button x:Name="InstallAllUsersButton" Content="Install for all users (admin)"
-                    Click="InstallDriver_Click" Style="{StaticResource GhostButton}" Margin="0,6,0,0"/>
+            <Button x:Name="InstallDriverButton" Content="Install camera (admin)"
+                    Click="InstallDriver_Click" Style="{StaticResource PrimaryButton}" Margin="0,10,0,0"/>
+            <Button x:Name="RepairDriverButton" Content="Repair for this user (no admin)"
+                    Click="InstallPerUser_Click" Style="{StaticResource GhostButton}" Margin="0,6,0,0"/>
             <Button x:Name="RemoveDriverButton" Content="Remove camera (admin)"
                     Click="RemoveDriver_Click" Style="{StaticResource GhostButton}" Margin="0,6,0,0"/>
-            <TextBlock Text="Adds 'Phone Screen Webcam' to Zoom, Teams, Chrome, Discord, OBS and other camera pickers. Restart apps that are already open."
+            <TextBlock Text="Adds 'Phone Screen Webcam' to Zoom, Teams, Chrome, Discord, OBS and other camera pickers. The admin install is a one-time step; 'Repair for this user' fixes an outdated path without a UAC prompt. Restart apps that were already open."
                        Foreground="#6F8299" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
           </StackPanel>
         </Border>

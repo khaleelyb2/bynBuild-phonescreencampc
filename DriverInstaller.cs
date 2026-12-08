@@ -14,9 +14,6 @@ public static class DriverInstaller
 {
     public const string Clsid = "{B7A3F1C2-6E4D-4A9B-9C1E-2F5D8A7B3C41}";
 
-    // CLSID_VideoInputDeviceCategory
-    private const string CategoryClsid = "{860BB310-5D01-11d0-BD3B-00A0C911CE86}";
-
     public static string DllPath => Path.Combine(AppContext.BaseDirectory, "VirtualCam.dll");
 
     public static bool DllExists => File.Exists(DllPath);
@@ -60,24 +57,23 @@ public static class DriverInstaller
             return (false, "VirtualCam.dll is missing next to the app. Use the full release package.");
         }
 
+        // A per-user *device category* entry hides every other camera from
+        // DirectShow enumeration, so only the CLSID path is overridden. That
+        // needs an existing all-users device entry to attach to.
+        if (!MachineWideRegistered())
+        {
+            return (false, "This PC needs the one-time admin install first. Use \"Install camera (admin)\".");
+        }
+
         try
         {
-            using (var clsid = Registry.CurrentUser.CreateSubKey($@"Software\Classes\CLSID\{Clsid}"))
-            {
-                clsid.SetValue(null, "Phone Screen Webcam");
-                using var inproc = clsid.CreateSubKey("InProcServer32");
-                inproc.SetValue(null, DllPath);
-                inproc.SetValue("ThreadingModel", "Both");
-            }
+            using var clsid = Registry.CurrentUser.CreateSubKey($@"Software\Classes\CLSID\{Clsid}");
+            clsid.SetValue(null, "Phone Screen Webcam");
+            using var inproc = clsid.CreateSubKey("InProcServer32");
+            inproc.SetValue(null, DllPath);
+            inproc.SetValue("ThreadingModel", "Both");
 
-            using (var instance = Registry.CurrentUser.CreateSubKey(
-                       $@"Software\Classes\CLSID\{CategoryClsid}\Instance\{Clsid}"))
-            {
-                instance.SetValue("CLSID", Clsid);
-                instance.SetValue("FriendlyName", "Phone Screen Webcam");
-            }
-
-            return (true, "Camera installed for this user. Restart apps that were already open.");
+            return (true, "Camera pointed at this copy for your user. Restart apps that were already open.");
         }
         catch (Exception ex)
         {
@@ -89,8 +85,6 @@ public static class DriverInstaller
     {
         try
         {
-            Registry.CurrentUser.DeleteSubKeyTree(
-                $@"Software\Classes\CLSID\{CategoryClsid}\Instance\{Clsid}", false);
             Registry.CurrentUser.DeleteSubKeyTree(
                 $@"Software\Classes\CLSID\{Clsid}", false);
             return (true, "Per-user camera registration removed.");
@@ -112,11 +106,40 @@ public static class DriverInstaller
         return result;
     }
 
-    public static (bool ok, string message) Uninstall()
+    /// <summary>
+    /// True when an all-users (HKLM) registration exists. The merged HKCR view
+    /// makes this readable without elevation.
+    /// </summary>
+    public static bool MachineWideRegistered()
     {
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey($@"SOFTWARE\Classes\CLSID\{Clsid}");
+            return key != null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Removes the per-user registration without elevation and only asks for
+    /// admin when an all-users registration also needs cleaning up.
+    /// </summary>
+    public static (bool ok, string message) Remove()
+    {
+        bool machineWide = MachineWideRegistered();
+        UninstallPerUser();
+        if (!machineWide)
+        {
+            return (true, "Camera removed. Restart apps that were already open.");
+        }
+
         var result = RunRegsvr32($"/u /s \"{DllPath}\"");
-        if (result.ok) UninstallPerUser();
-        return result;
+        return result.ok
+            ? (true, "Camera removed. Restart apps that were already open.")
+            : result;
     }
 
     private static (bool ok, string message) RunRegsvr32(string arguments)
