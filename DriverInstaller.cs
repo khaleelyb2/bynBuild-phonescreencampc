@@ -14,6 +14,10 @@ public static class DriverInstaller
 {
     public const string Clsid = "{B7A3F1C2-6E4D-4A9B-9C1E-2F5D8A7B3C41}";
 
+    // CLSID_VideoInputDeviceCategory. Only used to clean up the per-user
+    // category entry that an earlier build created (it hid other cameras).
+    private const string CategoryClsid = "{860BB310-5D01-11d0-BD3B-00A0C911CE86}";
+
     public static string DllPath => Path.Combine(AppContext.BaseDirectory, "VirtualCam.dll");
 
     public static bool DllExists => File.Exists(DllPath);
@@ -85,6 +89,10 @@ public static class DriverInstaller
     {
         try
         {
+            // Remove the per-user device entry written by older builds; it
+            // shadowed the machine-wide devices and hid other cameras.
+            Registry.CurrentUser.DeleteSubKeyTree(
+                $@"Software\Classes\CLSID\{CategoryClsid}\Instance\{Clsid}", false);
             Registry.CurrentUser.DeleteSubKeyTree(
                 $@"Software\Classes\CLSID\{Clsid}", false);
             return (true, "Per-user camera registration removed.");

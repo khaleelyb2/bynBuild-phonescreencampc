@@ -208,16 +208,30 @@ public partial class MainWindow : Window
     private bool TryGetImageRect(out Rect rect)
     {
         rect = Rect.Empty;
-        if (_sourceWidth <= 0 || _sourceHeight <= 0) return false;
+        if (_sourceWidth <= 0 || _sourceHeight <= 0 || Preview.Source == null) return false;
 
+        // The Image element does not necessarily fill the canvas (it can be
+        // auto-sized to the fitted picture), so translate its own bounds into
+        // overlay coordinates instead of assuming a letterboxed full-size cell.
         double width = Preview.ActualWidth;
         double height = Preview.ActualHeight;
         if (width < 1 || height < 1) return false;
 
+        Point origin;
+        try
+        {
+            origin = Preview.TranslatePoint(new Point(0, 0), PreviewOverlay);
+        }
+        catch (InvalidOperationException)
+        {
+            return false; // not in the same visual tree yet
+        }
+
         double scale = Math.Min(width / _sourceWidth, height / _sourceHeight);
         double drawnWidth = _sourceWidth * scale;
         double drawnHeight = _sourceHeight * scale;
-        rect = new Rect((width - drawnWidth) / 2, (height - drawnHeight) / 2,
+        rect = new Rect(origin.X + (width - drawnWidth) / 2,
+                        origin.Y + (height - drawnHeight) / 2,
                         drawnWidth, drawnHeight);
         return true;
     }
@@ -366,14 +380,12 @@ public partial class MainWindow : Window
 
         if (CropEnabledBox.IsChecked == true)
         {
-            if (!_crop.IsValid)
-            {
-                _crop = new CropRegion(true, _crop.X, _crop.Y, _crop.Width, _crop.Height);
-            }
+            _crop = new CropRegion(true, _crop.X, _crop.Y, _crop.Width, _crop.Height);
         }
         else
         {
-            _crop = CropRegion.Full;
+            // Keep the last selection so re-enabling restores it.
+            _crop = new CropRegion(false, _crop.X, _crop.Y, _crop.Width, _crop.Height);
         }
 
         _pump.Crop = _crop;
