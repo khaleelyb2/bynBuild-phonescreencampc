@@ -12,7 +12,6 @@ add_compile_definitions(
     _UNICODE
     _CRT_SECURE_NO_WARNINGS
     WIN32_LEAN_AND_MEAN
-    NOMINMAX
     _WIN32_WINNT=0x0601
 )
 
@@ -37,6 +36,7 @@ add_library(VirtualCam SHARED
 )
 
 target_include_directories(VirtualCam PRIVATE "${CMAKE_SOURCE_DIR}/third_party/baseclasses")
+target_compile_definitions(VirtualCam PRIVATE NOMINMAX)
 
 # The Visual Studio generator usually handles a .def source, but Ninja does not
 # turn it into /DEF automatically. Pass it explicitly so both work.
