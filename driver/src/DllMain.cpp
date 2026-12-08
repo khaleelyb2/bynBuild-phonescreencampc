@@ -8,10 +8,24 @@
 
 namespace {
 
+// HINSTANCE passed to DllMain. This must be the DLL's own module: using
+// GetModuleHandleW(nullptr) here returns the host .exe (regsvr32.exe), which is
+// why InProcServer32 previously pointed at regsvr32.exe and every real consumer
+// (browsers, Teams, ...) failed to load the filter.
+HINSTANCE g_moduleInstance = nullptr;
+
 std::wstring ClsidKeyPath() {
     wchar_t clsid[64]{};
     StringFromGUID2(VirtualCam::kFilterClsid, clsid, 64);
     return std::wstring(L"Software\\Classes\\CLSID\\") + clsid;
+}
+
+std::wstring ModulePath() {
+    wchar_t path[MAX_PATH]{};
+    if (g_moduleInstance == nullptr) return {};
+    const DWORD length = GetModuleFileNameW(g_moduleInstance, path, MAX_PATH);
+    if (length == 0 || length >= MAX_PATH) return {};
+    return path;
 }
 
 bool WriteString(HKEY root, const std::wstring& subkey, const wchar_t* name, const wchar_t* value) {
@@ -31,22 +45,21 @@ bool WriteString(HKEY root, const std::wstring& subkey, const wchar_t* name, con
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
+        g_moduleInstance = instance;
         DisableThreadLibraryCalls(instance);
     }
     return TRUE;
 }
 
 STDAPI DllRegisterServer() {
-    wchar_t modulePath[MAX_PATH]{};
-    if (GetModuleFileNameW(GetModuleHandleW(nullptr), modulePath, MAX_PATH) == 0) {
-        return HRESULT_FROM_WIN32(GetLastError());
-    }
+    const std::wstring modulePath = ModulePath();
+    if (modulePath.empty()) return E_UNEXPECTED;
 
     const std::wstring clsidKey = ClsidKeyPath();
     if (!WriteString(HKEY_LOCAL_MACHINE, clsidKey, nullptr, VirtualCam::kFriendlyName)) {
         return E_FAIL;
     }
-    if (!WriteString(HKEY_LOCAL_MACHINE, clsidKey + L"\\InProcServer32", nullptr, modulePath)) {
+    if (!WriteString(HKEY_LOCAL_MACHINE, clsidKey + L"\\InProcServer32", nullptr, modulePath.c_str())) {
         return E_FAIL;
     }
     if (!WriteString(HKEY_LOCAL_MACHINE, clsidKey + L"\\InProcServer32", L"ThreadingModel", L"Both")) {

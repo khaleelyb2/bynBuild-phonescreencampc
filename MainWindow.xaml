@@ -107,6 +107,18 @@
               <ComboBoxItem Content="Fit — show the whole screen"/>
               <ComboBoxItem Content="Fill — crop to the frame"/>
             </ComboBox>
+            <CheckBox x:Name="CropEnabledBox" Content="Crop to a region"
+                      Foreground="#E6EDF6" Margin="0,10,0,0"
+                      Checked="CropEnabled_Changed" Unchecked="CropEnabled_Changed"/>
+            <CheckBox x:Name="AspectLockBox" Content="Lock new selections to 16:9"
+                      Foreground="#E6EDF6" Margin="0,6,0,0"
+                      Checked="AspectLock_Changed" Unchecked="AspectLock_Changed"/>
+            <Button Content="Reset crop" Click="ResetCrop_Click"
+                    Style="{StaticResource GhostButton}" Margin="0,8,0,0"/>
+            <TextBlock x:Name="CropInfo" Text="Crop: full screen" Foreground="#8FA3BA"
+                       FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            <TextBlock Text="Drag on the preview to choose the area sent to the camera. Output stays 1280×720."
+                       Foreground="#6F8299" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
             <TextBlock Text="Output is always 1280×720 RGB24 at 30 fps."
                        Foreground="#6F8299" FontSize="11" Margin="0,6,0,0"/>
           </StackPanel>
@@ -129,12 +141,22 @@
     </ScrollViewer>
 
     <Border Grid.Column="1" Background="#05080D" CornerRadius="14" Padding="10">
-      <Grid>
-        <Image x:Name="Preview" Stretch="Uniform"/>
+      <Grid ClipToBounds="True">
+        <Image x:Name="Preview" Stretch="Uniform" SizeChanged="Preview_SizeChanged"/>
+        <Canvas x:Name="PreviewOverlay" Background="Transparent" Cursor="Cross"
+                MouseLeftButtonDown="PreviewOverlay_MouseLeftButtonDown"
+                MouseMove="PreviewOverlay_MouseMove"
+                MouseLeftButtonUp="PreviewOverlay_MouseLeftButtonUp">
+          <Path x:Name="CropShade" Fill="#A0000000" IsHitTestVisible="False"
+                Visibility="Collapsed"/>
+          <Rectangle x:Name="CropBorder" Stroke="#38BDF8" StrokeThickness="2"
+                     IsHitTestVisible="False" Visibility="Collapsed"/>
+        </Canvas>
         <TextBlock x:Name="Placeholder" Text="Waiting for the phone…" Foreground="#5E7188"
-                   FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                   FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   IsHitTestVisible="False"/>
         <Border VerticalAlignment="Bottom" HorizontalAlignment="Left" Background="#CC0B111A"
-                CornerRadius="8" Padding="10,6" Margin="10">
+                CornerRadius="8" Padding="10,6" Margin="10" IsHitTestVisible="False">
           <TextBlock x:Name="Stats" Text="no signal" Foreground="#CFE0F4" FontSize="12"/>
         </Border>
       </Grid>

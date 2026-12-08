@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -22,8 +23,13 @@ public partial class MainWindow : Window
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
     private byte[]? _latestJpeg;
-    private WriteableBitmap? _previewBitmap;
     private long _lastPreviewTick;
+    private int _sourceWidth;
+    private int _sourceHeight;
+    private CropRegion _crop = CropRegion.Full;
+    private bool _dragging;
+    private Point _dragStart;
+    private Point _dragCurrent;
 
     public MainWindow()
     {
@@ -37,6 +43,11 @@ public partial class MainWindow : Window
         {
             FitMode = _settings.FitMode == "Fill" ? FitMode.Fill : FitMode.Fit
         };
+        _crop = CropRegion.FromSettings(_settings);
+        _pump.Crop = _crop;
+        AspectLockBox.IsChecked = _settings.LockAspect;
+        CropEnabledBox.IsChecked = _crop.IsValid;
+        UpdateCropInfo();
 
         _pipeServer.Start();
         try
@@ -150,38 +161,257 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnFrame(byte[] frame, int sourceWidth, int sourceHeight, double fps)
+    private void OnFrame(byte[] frame, byte[] jpeg, int sourceWidth, int sourceHeight, double fps)
     {
         long now = Environment.TickCount64;
-        if (now - Interlocked.Read(ref _lastPreviewTick) < 66) return; // ~15 fps preview
+        if (now - Interlocked.Read(ref _lastPreviewTick) < 100) return; // ~10 fps preview
         Interlocked.Exchange(ref _lastPreviewTick, now);
 
         _ = Dispatcher.BeginInvoke(() =>
         {
             try
             {
-                if (_previewBitmap == null)
-                {
-                    _previewBitmap = new WriteableBitmap(
-                        FrameProtocol.Width, FrameProtocol.Height, 96, 96, PixelFormats.Bgr24, null);
-                    Preview.Source = _previewBitmap;
-                    Placeholder.Visibility = Visibility.Collapsed;
-                }
-
-                _previewBitmap.WritePixels(
-                    new Int32Rect(0, 0, FrameProtocol.Width, FrameProtocol.Height),
-                    frame, FrameProtocol.Stride, 0);
+                Preview.Source = DecodePreview(jpeg);
+                _sourceWidth = sourceWidth;
+                _sourceHeight = sourceHeight;
+                Placeholder.Visibility = Visibility.Collapsed;
 
                 Stats.Text =
                     $"{FrameProtocol.Width}×{FrameProtocol.Height} · {fps:0} fps · " +
                     $"phone {sourceWidth}×{sourceHeight} · {_pipeServer.ConnectedClients} camera client(s)";
                 Status.Text = $"Streaming from a {sourceWidth}×{sourceHeight} phone screen.";
+
+                RedrawOverlay();
             }
             catch (Exception ex)
             {
                 Status.Text = "Preview error: " + ex.Message;
             }
         });
+    }
+
+    private static BitmapImage DecodePreview(byte[] jpeg)
+    {
+        using var stream = new MemoryStream(jpeg, writable: false);
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+        image.StreamSource = stream;
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
+    // ---- Framing overlay --------------------------------------------------
+
+    private bool TryGetImageRect(out Rect rect)
+    {
+        rect = Rect.Empty;
+        if (_sourceWidth <= 0 || _sourceHeight <= 0) return false;
+
+        double width = Preview.ActualWidth;
+        double height = Preview.ActualHeight;
+        if (width < 1 || height < 1) return false;
+
+        double scale = Math.Min(width / _sourceWidth, height / _sourceHeight);
+        double drawnWidth = _sourceWidth * scale;
+        double drawnHeight = _sourceHeight * scale;
+        rect = new Rect((width - drawnWidth) / 2, (height - drawnHeight) / 2,
+                        drawnWidth, drawnHeight);
+        return true;
+    }
+
+    private static Rect MakeRect(Point a, Point b)
+    {
+        return new Rect(
+            Math.Min(a.X, b.X),
+            Math.Min(a.Y, b.Y),
+            Math.Abs(a.X - b.X),
+            Math.Abs(a.Y - b.Y));
+    }
+
+    private void RedrawOverlay()
+    {
+        if (!TryGetImageRect(out var imageRect))
+        {
+            CropShade.Visibility = Visibility.Collapsed;
+            CropBorder.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        Rect selection;
+        if (_dragging)
+        {
+            selection = MakeRect(_dragStart, _dragCurrent);
+        }
+        else if (_crop.IsValid)
+        {
+            selection = new Rect(
+                imageRect.X + _crop.X * imageRect.Width,
+                imageRect.Y + _crop.Y * imageRect.Height,
+                _crop.Width * imageRect.Width,
+                _crop.Height * imageRect.Height);
+        }
+        else
+        {
+            CropShade.Visibility = Visibility.Collapsed;
+            CropBorder.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var full = new Rect(0, 0, PreviewOverlay.ActualWidth, PreviewOverlay.ActualHeight);
+        CropShade.Data = new CombinedGeometry(
+            GeometryCombineMode.Exclude,
+            new RectangleGeometry(full),
+            new RectangleGeometry(selection));
+        CropShade.Visibility = Visibility.Visible;
+
+        Canvas.SetLeft(CropBorder, selection.X);
+        Canvas.SetTop(CropBorder, selection.Y);
+        CropBorder.Width = Math.Max(1, selection.Width);
+        CropBorder.Height = Math.Max(1, selection.Height);
+        CropBorder.Visibility = Visibility.Visible;
+    }
+
+    private Point ConstrainToImage(Point point, Rect imageRect)
+    {
+        double x = Math.Clamp(point.X, imageRect.Left, imageRect.Right);
+        double y = Math.Clamp(point.Y, imageRect.Top, imageRect.Bottom);
+        if (AspectLockBox.IsChecked != true) return new Point(x, y);
+
+        const double ratio = 16.0 / 9.0;
+        double x0 = _dragStart.X;
+        double y0 = _dragStart.Y;
+        double dx = x - x0;
+        double dy = y - y0;
+
+        double width = Math.Abs(dx);
+        double height = Math.Abs(dy);
+        if (width < 1 && height < 1) return new Point(x0, y0);
+
+        if (width / Math.Max(height, 1) > ratio) height = width / ratio;
+        else width = height * ratio;
+
+        double maxWidth = dx >= 0 ? imageRect.Right - x0 : x0 - imageRect.Left;
+        double maxHeight = dy >= 0 ? imageRect.Bottom - y0 : y0 - imageRect.Top;
+        double factor = Math.Min(1.0, Math.Min(maxWidth / width, maxHeight / height));
+        width *= factor;
+        height *= factor;
+
+        return new Point(x0 + (dx < 0 ? -width : width),
+                         y0 + (dy < 0 ? -height : height));
+    }
+
+    private void Preview_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        RedrawOverlay();
+    }
+
+    private void PreviewOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!TryGetImageRect(out var imageRect)) return;
+
+        var point = e.GetPosition(PreviewOverlay);
+        _dragStart = new Point(
+            Math.Clamp(point.X, imageRect.Left, imageRect.Right),
+            Math.Clamp(point.Y, imageRect.Top, imageRect.Bottom));
+        _dragCurrent = _dragStart;
+        _dragging = true;
+        PreviewOverlay.CaptureMouse();
+        RedrawOverlay();
+        e.Handled = true;
+    }
+
+    private void PreviewOverlay_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_dragging || !TryGetImageRect(out var imageRect)) return;
+        _dragCurrent = ConstrainToImage(e.GetPosition(PreviewOverlay), imageRect);
+        RedrawOverlay();
+        e.Handled = true;
+    }
+
+    private void PreviewOverlay_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_dragging) return;
+
+        _dragging = false;
+        PreviewOverlay.ReleaseMouseCapture();
+
+        if (TryGetImageRect(out var imageRect))
+        {
+            var selection = MakeRect(_dragStart, _dragCurrent);
+            if (selection.Width >= 16 && selection.Height >= 16)
+            {
+                _crop = new CropRegion(
+                    true,
+                    (selection.X - imageRect.X) / imageRect.Width,
+                    (selection.Y - imageRect.Y) / imageRect.Height,
+                    selection.Width / imageRect.Width,
+                    selection.Height / imageRect.Height);
+                _pump.Crop = _crop;
+                CropEnabledBox.IsChecked = true;
+                UpdateCropInfo();
+                SaveCrop();
+            }
+        }
+
+        RedrawOverlay();
+        e.Handled = true;
+    }
+
+    private void CropEnabled_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_pump == null) return;
+
+        if (CropEnabledBox.IsChecked == true)
+        {
+            if (!_crop.IsValid)
+            {
+                _crop = new CropRegion(true, _crop.X, _crop.Y, _crop.Width, _crop.Height);
+            }
+        }
+        else
+        {
+            _crop = CropRegion.Full;
+        }
+
+        _pump.Crop = _crop;
+        UpdateCropInfo();
+        SaveCrop();
+        RedrawOverlay();
+    }
+
+    private void AspectLock_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_pump == null) return;
+        _settings.LockAspect = AspectLockBox.IsChecked == true;
+        _settings.Save();
+    }
+
+    private void ResetCrop_Click(object sender, RoutedEventArgs e)
+    {
+        _crop = CropRegion.Full;
+        CropEnabledBox.IsChecked = false;
+        _pump.Crop = CropRegion.Full;
+        UpdateCropInfo();
+        SaveCrop();
+        RedrawOverlay();
+    }
+
+    private void UpdateCropInfo()
+    {
+        CropInfo.Text = _crop.IsValid
+            ? $"Crop: {_crop.Width * 100:0}% × {_crop.Height * 100:0}% " +
+              $"at {_crop.X * 100:0}%, {_crop.Y * 100:0}%"
+            : "Crop: full screen";
+    }
+
+    private void SaveCrop()
+    {
+        _crop.CopyTo(_settings);
+        _settings.LockAspect = AspectLockBox.IsChecked == true;
+        _settings.Save();
     }
 
     private async void SetupUsb_Click(object sender, RoutedEventArgs e)
@@ -313,7 +543,7 @@ public partial class MainWindow : Window
     {
         _settings.Port = int.TryParse(PortBox.Text, out var port) ? port : 8080;
         _settings.FitMode = FitModeBox.SelectedIndex == 1 ? "Fill" : "Fit";
-        _settings.Save();
+        SaveCrop();
 
         _cts?.Cancel();
         try { _listener?.Stop(); } catch { }

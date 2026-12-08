@@ -42,7 +42,8 @@ public sealed class FrameConverter : IDisposable
         _graphics.SmoothingMode = SmoothingMode.HighQuality;
     }
 
-    public byte[] Convert(byte[] jpeg, FitMode mode, out int sourceWidth, out int sourceHeight)
+    public byte[] Convert(byte[] jpeg, FitMode mode, CropRegion crop,
+                          out int sourceWidth, out int sourceHeight)
     {
         using var stream = new MemoryStream(jpeg, writable: false);
         using var source = new Bitmap(stream);
@@ -53,8 +54,9 @@ public sealed class FrameConverter : IDisposable
         var g = _graphics!;
         g.Clear(Color.Black);
 
-        var dest = ComputeDestination(source.Width, source.Height, mode);
-        g.DrawImage(source, dest);
+        var sourceRect = ComputeSourceRect(source.Width, source.Height, crop);
+        var dest = ComputeDestination(sourceRect.Width, sourceRect.Height, mode);
+        g.DrawImage(source, dest, sourceRect, GraphicsUnit.Pixel);
 
         var output = new byte[_stride * _height];
         var data = _canvas!.LockBits(
@@ -73,6 +75,21 @@ public sealed class FrameConverter : IDisposable
             _canvas.UnlockBits(data);
         }
         return output;
+    }
+
+    private static Rectangle ComputeSourceRect(int width, int height, CropRegion crop)
+    {
+        if (crop == null || !crop.IsValid) return new Rectangle(0, 0, width, height);
+
+        int x = Math.Clamp((int)Math.Round(crop.X * width), 0, width - 1);
+        int y = Math.Clamp((int)Math.Round(crop.Y * height), 0, height - 1);
+        int w = Math.Clamp((int)Math.Round(crop.Width * width), 1, width - x);
+        int h = Math.Clamp((int)Math.Round(crop.Height * height), 1, height - y);
+
+        // Keep the selection on even pixels so letterboxing stays crisp.
+        if (x + w > width) w = width - x;
+        if (y + h > height) h = height - y;
+        return new Rectangle(x, y, w, h);
     }
 
     private Rectangle ComputeDestination(int sourceWidth, int sourceHeight, FitMode mode)

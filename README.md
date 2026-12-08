@@ -27,8 +27,10 @@ Android (MediaProjection)             Windows receiver
 Everything the camera produces is fixed at **1280×720 RGB24, ~30 fps**. The
 receiver letterboxes (*Fit*) or crops (*Fill*) the phone screen into that
 frame, so no format negotiation is required between the receiver and the
-driver. The named pipe carries a 32-byte header followed by one top-down BGR24
-frame; the driver flips each frame to the bottom-up layout DirectShow expects.
+driver. A **crop region** can be dragged on the preview to send only part of
+the phone screen. The named pipe carries a 32-byte header followed by one
+top-down BGR24 frame; the driver flips each frame to the bottom-up layout
+DirectShow expects.
 
 Multiple programs can open the camera at the same time. Slow consumers drop
 frames instead of stalling the phone.
@@ -76,6 +78,26 @@ to unregister it.
 
 The driver is x64 only. 32-bit applications cannot load it.
 
+> **Updating from an earlier build?** Early builds wrote the wrong
+> `InProcServer32` path (`regsvr32.exe`). The camera still appeared in device
+> lists, but browsers and other real consumers hung while opening it. Click
+> **Remove camera (admin)**, then **Install camera (admin)** with this build,
+> and restart the browser.
+
+## Framing (crop)
+
+Use the preview to choose exactly what the webcam shows:
+
+1. Drag a rectangle on the preview. The area outside it is dimmed.
+2. **Lock new selections to 16:9** keeps the crop suitable for a webcam frame.
+3. **Fit** shows the whole selection with black bars if needed; **Fill** crops
+   it further to fill 1280×720.
+4. **Reset crop** returns to the full phone screen.
+
+The crop is stored in `%LOCALAPPDATA%\PhoneScreenWebcam\settings.json` and is
+applied to the native camera output. The MJPEG fallback for OBS still shows the
+full, uncropped phone screen.
+
 ## OBS fallback
 
 If you prefer OBS Virtual Camera, add a Browser Source pointing at
@@ -110,6 +132,8 @@ Copy-Item (Get-ChildItem driver/build -Recurse -Filter VirtualCam.dll | Select-O
 | *unauthorized* | Tap **Allow** on the phone; revoke USB debugging authorizations and reconnect if it never appears. |
 | Black frame / "no signal" | The Android app isn't connected or screen-capture permission was revoked. Restart it and approve the prompt. |
 | Camera missing in an app | Install the driver, then fully restart the app. Windows 11's built-in **Camera** app only supports Media Foundation devices and will not list this DirectShow filter. |
+| Camera name appears but the browser preview spins forever | Reinstall the driver with the current build, then fully quit and reopen the browser (check Task Manager for leftover `msedge.exe` / `chrome.exe`). |
+| Preview works, but the browser shows black | Start screen sharing in the Android app, and make sure the crop is not pointing outside the captured area. |
 | Works in Chrome, not in Teams | Make sure Teams is 64-bit and was restarted after driver install. |
 | Wi-Fi doesn't connect | Check both devices are on the same subnet, allow TCP 8080 in the firewall, try USB. |
 | Find PC fails | Allow UDP 8099 inbound; some routers block broadcast. Type the IP manually. |

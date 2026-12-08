@@ -6,7 +6,7 @@ namespace PhoneScreenWebcam;
 /// </summary>
 public sealed class FramePump : IDisposable
 {
-    public delegate void FrameHandler(byte[] frame, int sourceWidth, int sourceHeight, double fps);
+    public delegate void FrameHandler(byte[] frame, byte[] jpeg, int sourceWidth, int sourceHeight, double fps);
 
     private readonly FrameConverter _converter;
     private readonly PipeFrameServer _pipe;
@@ -16,12 +16,19 @@ public sealed class FramePump : IDisposable
     private byte[]? _pending;
     private CancellationTokenSource? _cts;
     private Task? _task;
+    private CropRegion _crop = CropRegion.Full;
     private ulong _sequence;
     private long _frames;
     private long _statsStarted;
     private double _fps;
 
     public FitMode FitMode { get; set; } = FitMode.Fit;
+
+    public CropRegion Crop
+    {
+        get => Volatile.Read(ref _crop);
+        set => Volatile.Write(ref _crop, value);
+    }
 
     public FramePump(FrameConverter converter, PipeFrameServer pipe, FrameHandler onFrame)
     {
@@ -66,7 +73,7 @@ public sealed class FramePump : IDisposable
 
                 try
                 {
-                    var frame = _converter.Convert(jpeg, FitMode, out int sourceWidth, out int sourceHeight);
+                    var frame = _converter.Convert(jpeg, FitMode, Crop, out int sourceWidth, out int sourceHeight);
                     _pipe.Publish(frame, ++_sequence);
                     _frames++;
 
@@ -79,7 +86,7 @@ public sealed class FramePump : IDisposable
                         _statsStarted = now;
                     }
 
-                    _onFrame(frame, sourceWidth, sourceHeight, _fps);
+                    _onFrame(frame, jpeg, sourceWidth, sourceHeight, _fps);
                 }
                 catch (ArgumentException)
                 {
