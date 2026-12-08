@@ -1,0 +1,138 @@
+<Window x:Class="PhoneScreenWebcam.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Phone Screen Webcam" Height="780" Width="1180" MinHeight="640" MinWidth="940"
+        Background="#0B111A" Foreground="#E6EDF6" WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <Style x:Key="Section" TargetType="Border">
+      <Setter Property="Background" Value="#111A26"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="14"/>
+      <Setter Property="Margin" Value="0,0,0,12"/>
+    </Style>
+    <Style x:Key="Header" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Margin" Value="0,0,0,10"/>
+    </Style>
+    <Style x:Key="PrimaryButton" TargetType="Button">
+      <Setter Property="Background" Value="#1677D2"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style x:Key="GhostButton" TargetType="Button">
+      <Setter Property="Background" Value="#1B2735"/>
+      <Setter Property="Foreground" Value="#E6EDF6"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Padding" Value="8"/>
+      <Setter Property="Background" Value="#0B111A"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="BorderBrush" Value="#243447"/>
+    </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="Margin" Value="0,4,0,4"/>
+    </Style>
+  </Window.Resources>
+
+  <Grid Margin="18">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="370"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,16,0">
+      <StackPanel>
+        <TextBlock Text="PHONE SCREEN WEBCAM" FontSize="22" FontWeight="Bold" Foreground="White"/>
+        <TextBlock Text="USB or Wi-Fi · native DirectShow camera"
+                   Foreground="#8FA3BA" Margin="0,4,0,18"/>
+
+        <Border Style="{StaticResource Section}">
+          <StackPanel>
+            <TextBlock Text="1 · Connection" Style="{StaticResource Header}"/>
+            <RadioButton x:Name="UsbRadio" Content="USB (recommended)" IsChecked="True"
+                         Checked="Transport_Checked" Foreground="White"/>
+            <StackPanel x:Name="UsbPanel" Margin="20,6,0,10">
+              <TextBlock x:Name="UsbStatus" Text="Not set up yet." Foreground="#8FA3BA"
+                         TextWrapping="Wrap"/>
+              <Button Content="Set up USB (ADB reverse)" Click="SetupUsb_Click"
+                      Style="{StaticResource PrimaryButton}" Margin="0,8,0,0"/>
+              <Button Content="Refresh device list" Click="RefreshUsb_Click"
+                      Style="{StaticResource GhostButton}" Margin="0,6,0,0"/>
+              <TextBlock Text="Requires USB debugging on the phone. No Wi-Fi and no firewall rule."
+                         Foreground="#6F8299" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </StackPanel>
+
+            <RadioButton x:Name="WifiRadio" Content="Wi-Fi / LAN"
+                         Checked="Transport_Checked" Foreground="White"/>
+            <StackPanel x:Name="WifiPanel" Margin="20,6,0,0" Visibility="Collapsed">
+              <TextBlock Text="This PC's address" Foreground="#8FA3BA"/>
+              <TextBlock x:Name="LocalIps" Text="—" Foreground="White" FontWeight="SemiBold"
+                         TextWrapping="Wrap" Margin="0,2,0,8"/>
+              <TextBlock Text="TCP port" Foreground="#8FA3BA"/>
+              <TextBox x:Name="PortBox" Text="8080" Margin="0,4,0,0"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Section}">
+          <StackPanel>
+            <TextBlock Text="2 · Camera driver" Style="{StaticResource Header}"/>
+            <TextBlock x:Name="DriverStatus" Text="Checking…" Foreground="#8FA3BA" TextWrapping="Wrap"/>
+            <Button x:Name="InstallDriverButton" Content="Install camera (admin)"
+                    Click="InstallDriver_Click" Style="{StaticResource PrimaryButton}" Margin="0,10,0,0"/>
+            <Button x:Name="RemoveDriverButton" Content="Remove camera (admin)"
+                    Click="RemoveDriver_Click" Style="{StaticResource GhostButton}" Margin="0,6,0,0"/>
+            <TextBlock Text="Adds 'Phone Screen Webcam' to Zoom, Teams, Chrome, Discord, OBS and other camera pickers. Restart apps that are already open."
+                       Foreground="#6F8299" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Section}">
+          <StackPanel>
+            <TextBlock Text="3 · Output" Style="{StaticResource Header}"/>
+            <TextBlock Text="Phone screen framing" Foreground="#8FA3BA"/>
+            <ComboBox x:Name="FitModeBox" SelectionChanged="FitMode_Changed" Margin="0,4,0,0">
+              <ComboBoxItem Content="Fit — show the whole screen"/>
+              <ComboBoxItem Content="Fill — crop to the frame"/>
+            </ComboBox>
+            <TextBlock Text="Output is always 1280×720 RGB24 at 30 fps."
+                       Foreground="#6F8299" FontSize="11" Margin="0,6,0,0"/>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Section}">
+          <StackPanel>
+            <TextBlock Text="OBS fallback" Style="{StaticResource Header}"/>
+            <TextBox x:Name="ObsUrl" Text="http://127.0.0.1:8090/" IsReadOnly="True"/>
+            <Button Content="Copy MJPEG URL" Click="Copy_Click"
+                    Style="{StaticResource GhostButton}" Margin="0,6,0,0"/>
+            <TextBlock Text="Optional: use OBS Virtual Camera instead of the native driver."
+                       Foreground="#6F8299" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+          </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="Status" Text="Starting…" Foreground="#F0C674"
+                   TextWrapping="Wrap" Margin="2,10,0,0"/>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Column="1" Background="#05080D" CornerRadius="14" Padding="10">
+      <Grid>
+        <Image x:Name="Preview" Stretch="Uniform"/>
+        <TextBlock x:Name="Placeholder" Text="Waiting for the phone…" Foreground="#5E7188"
+                   FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <Border VerticalAlignment="Bottom" HorizontalAlignment="Left" Background="#CC0B111A"
+                CornerRadius="8" Padding="10,6" Margin="10">
+          <TextBlock x:Name="Stats" Text="no signal" Foreground="#CFE0F4" FontSize="12"/>
+        </Border>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,7 @@
+bin/
+obj/
+publish/
+driver/build/
+*.user
+*.suo
+.vs/

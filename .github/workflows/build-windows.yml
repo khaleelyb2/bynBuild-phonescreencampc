@@ -1,0 +1,43 @@
+name: Build Windows Receiver
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure DirectShow driver
+        run: cmake -S driver -B driver/build -A x64
+
+      - name: Build DirectShow driver
+        run: cmake --build driver/build --config Release
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish receiver
+        run: >
+          dotnet publish ScreenReceiver.csproj -c Release -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o publish
+
+      - name: Bundle camera driver
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem -Path driver/build -Recurse -Filter VirtualCam.dll | Select-Object -First 1
+          if (-not $dll) { throw "VirtualCam.dll was not produced by the driver build." }
+          Copy-Item $dll.FullName publish/VirtualCam.dll
+          Compress-Archive -Path publish/* -DestinationPath phone-screen-webcam-windows-x64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-screen-webcam-windows-x64
+          path: phone-screen-webcam-windows-x64.zip
