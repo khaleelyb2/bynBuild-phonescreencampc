@@ -21,9 +21,13 @@ public sealed class FramePump : IDisposable
     private long _frames;
     private long _statsStarted;
     private long _lastIdleCompose;
+    private long _lastProcessedTicks;
     private double _fps;
 
+    private const int LowPowerFrameIntervalMs = 67;
+
     public FitMode FitMode { get; set; } = FitMode.Fit;
+    public bool LowPowerMode { get; set; }
 
     public CropRegion Crop
     {
@@ -71,6 +75,11 @@ public sealed class FramePump : IDisposable
                 await _signal.WaitAsync(token).ConfigureAwait(false);
                 var jpeg = Interlocked.Exchange(ref _pending, null);
                 if (jpeg == null) continue;
+
+                long processTicks = Environment.TickCount64;
+                if (LowPowerMode && processTicks - _lastProcessedTicks < LowPowerFrameIntervalMs)
+                    continue;
+                _lastProcessedTicks = processTicks;
 
                 try
                 {

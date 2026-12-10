@@ -8,6 +8,7 @@ public sealed class AppSettings
     public int Port { get; set; } = 8080;
     public string FitMode { get; set; } = "Fit";
     public bool AutoStart { get; set; } = true;
+    public bool LowPowerMode { get; set; }
 
     // Framing: normalized source rectangle plus the drag aspect lock.
     public bool CropEnabled { get; set; }

@@ -41,8 +41,10 @@ public partial class MainWindow : Window
 
         _pump = new FramePump(_converter, _pipeServer, OnFrame)
         {
-            FitMode = _settings.FitMode == "Fill" ? FitMode.Fill : FitMode.Fit
+            FitMode = _settings.FitMode == "Fill" ? FitMode.Fill : FitMode.Fit,
+            LowPowerMode = _settings.LowPowerMode
         };
+        LowPowerModeBox.IsChecked = _settings.LowPowerMode;
         _crop = CropRegion.FromSettings(_settings);
         _pump.Crop = _crop;
         AspectLockBox.IsChecked = _settings.LockAspect;
@@ -560,6 +562,15 @@ public partial class MainWindow : Window
         _settings.Save();
     }
 
+    private void LowPowerMode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_pump == null || LowPowerModeBox == null) return;
+        bool enabled = LowPowerModeBox.IsChecked == true;
+        _pump.LowPowerMode = enabled;
+        _settings.LowPowerMode = enabled;
+        _settings.Save();
+    }
+
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -574,6 +585,7 @@ public partial class MainWindow : Window
     {
         _settings.Port = int.TryParse(PortBox.Text, out var port) ? port : 8080;
         _settings.FitMode = FitModeBox.SelectedIndex == 1 ? "Fill" : "Fit";
+        _settings.LowPowerMode = LowPowerModeBox.IsChecked == true;
         SaveCrop();
 
         _cts?.Cancel();

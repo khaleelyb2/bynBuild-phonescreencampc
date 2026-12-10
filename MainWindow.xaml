@@ -104,6 +104,11 @@
         <Border Style="{StaticResource Section}">
           <StackPanel>
             <TextBlock Text="3 · Output" Style="{StaticResource Header}"/>
+            <CheckBox x:Name="LowPowerModeBox" Content="Low-power mode (about 15 fps)"
+                      Foreground="#E6EDF6" Margin="0,0,0,4"
+                      Checked="LowPowerMode_Changed" Unchecked="LowPowerMode_Changed"/>
+            <TextBlock Text="Reduces CPU use; the camera stays 1280×720, with less frequent motion updates."
+                       Foreground="#6F8299" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
             <TextBlock Text="Phone screen framing" Foreground="#8FA3BA"/>
             <ComboBox x:Name="FitModeBox" SelectionChanged="FitMode_Changed" Margin="0,4,0,0">
               <ComboBoxItem Content="Fit — show the whole screen"/>

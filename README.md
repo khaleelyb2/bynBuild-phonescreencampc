@@ -24,13 +24,17 @@ Android (MediaProjection)             Windows receiver
                                       └───────────────────────────────┘
 ```
 
-Everything the camera produces is fixed at **1280×720 RGB24, ~30 fps**. The
-receiver letterboxes (*Fit*) or crops (*Fill*) the phone screen into that
-frame, so no format negotiation is required between the receiver and the
-driver. A **crop region** can be dragged on the preview to send only part of
-the phone screen. The named pipe carries a 32-byte header followed by one
+The camera format is fixed at **1280×720 RGB24, 30 fps**. The receiver
+letterboxes (*Fit*) or crops (*Fill*) the phone screen into that frame, so no
+format negotiation is required between the receiver and the driver. **Low-power
+mode** limits frame processing and preview updates to about 15 fps while the
+DirectShow camera continues to provide its 30 fps format by repeating the
+latest frame. A **crop region** can be dragged on the preview to send only part
+of the phone screen. The named pipe carries a 32-byte header followed by one
 top-down BGR24 frame; the driver flips each frame to the bottom-up layout
-DirectShow expects.
+DirectShow expects. Enable **Low-power mode (about 15 fps)** in the Output
+section of the app to reduce CPU usage on slower PCs; the option is saved
+between launches.
 
 Multiple programs can open the camera at the same time. Slow consumers drop
 frames instead of stalling the phone. A newly opened camera is seeded with the
