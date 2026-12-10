@@ -34,7 +34,9 @@ of the phone screen. The named pipe carries a 32-byte header followed by one
 top-down BGR24 frame; the driver flips each frame to the bottom-up layout
 DirectShow expects. Enable **Low-power mode (about 15 fps)** in the Output
 section of the app to reduce CPU usage on slower PCs; the option is saved
-between launches.
+between launches. You can also minimize the receiver window while using the
+camera in another app. The camera stream keeps running, while the receiver skips
+decoding and drawing its local preview until the window is restored.
 
 Multiple programs can open the camera at the same time. Slow consumers drop
 frames instead of stalling the phone. A newly opened camera is seeded with the

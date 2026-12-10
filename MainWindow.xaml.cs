@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _cts;
     private byte[]? _latestJpeg;
     private long _lastPreviewTick;
+    private int _previewEnabled = 1;
     private int _sourceWidth;
     private int _sourceHeight;
     private CropRegion _crop = CropRegion.Full;
@@ -74,12 +75,18 @@ public partial class MainWindow : Window
         UpdateLocalIps();
 
         Loaded += OnLoaded;
+        StateChanged += OnWindowStateChanged;
         Closing += OnClosing;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (_settings.AutoStart) StartReceiver();
+    }
+
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        Volatile.Write(ref _previewEnabled, WindowState == WindowState.Minimized ? 0 : 1);
     }
 
     private void StartReceiver()
@@ -165,6 +172,10 @@ public partial class MainWindow : Window
 
     private void OnFrame(byte[] frame, byte[] jpeg, int sourceWidth, int sourceHeight, double fps)
     {
+        // The DirectShow pipe keeps running while minimized; skip the redundant
+        // WPF JPEG decode and preview dispatch to save CPU for camera consumers.
+        if (Volatile.Read(ref _previewEnabled) == 0) return;
+
         long now = Environment.TickCount64;
         if (now - Interlocked.Read(ref _lastPreviewTick) < 100) return; // ~10 fps preview
         Interlocked.Exchange(ref _lastPreviewTick, now);
